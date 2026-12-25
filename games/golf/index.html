@@ -1,0 +1,612 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><title>สวิงลมฟ้า</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>สวิงลมฟ้า</title>
+<meta name="claude:search" content="เกมกอล์ฟแฟนตาซี 3D น่ารักบนเว็บ ตีแบบกดเกจ 3 จังหวะ มีลม สปิน และช็อตดาวตก เลือกตัวละครได้ เล่น 6 หลุมบนมือถือหรือคอมได้ A cute 3D anime-style fantasy golf arcade game with a three-click swing meter.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap">
+<style>
+/* layout: full-height game, canvas on top, swing controls in a thumb-reach dock */
+:root{--ink:#17324d;--cream:#fff8e7;--coral:#ff5d73;--sun:#ffc83d;--leaf:#2f9e62;--sky:#6cc8ff;--font:'Mali','Noto Sans Thai',system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--ink);color:var(--ink);font-family:var(--font);overflow:hidden;user-select:none;-webkit-user-select:none}
+#app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px;gap:8px}
+#stage{position:relative;flex:1;min-height:0;border-radius:18px;overflow:hidden;background:var(--sky)}
+canvas{display:block;width:100%;height:100%}
+#cv{touch-action:none}
+.chip{position:absolute;background:var(--cream);border:2px solid var(--ink);border-radius:12px;padding:3px 9px;font-size:12px;font-weight:700;line-height:1.35;font-variant-numeric:tabular-nums}
+#info{left:8px;top:8px}
+#wind{left:8px;top:58px;display:flex;align-items:center;gap:6px}
+#arrow{display:inline-block;font-size:18px;line-height:1}
+#map{position:absolute;right:8px;top:8px;width:84px;height:150px;border:2px solid var(--ink);border-radius:10px}
+#lie{left:8px;bottom:8px}
+#say{right:8px;bottom:42px;max-width:62%}
+#say::before{content:'ปุยฝ้าย';display:block;color:var(--leaf);font-size:11px}
+#tag{position:absolute;transform:translate(-50%,-100%);color:#fff;font-weight:700;font-size:14px;white-space:nowrap;text-shadow:0 0 3px var(--ink),0 0 3px var(--ink),0 1px 2px var(--ink);pointer-events:none}
+.confetti{position:absolute;top:-12px;width:7px;height:11px;animation:fall 1.9s linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#msg{position:absolute;left:0;right:0;top:36%;text-align:center;font-size:34px;font-weight:700;color:var(--sun);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;pointer-events:none;padding:0 8px}
+#dock{display:flex;flex-direction:column;gap:8px}
+#opts{display:flex;gap:6px}
+button{font-family:var(--font);font-weight:700;color:var(--ink);background:var(--cream);border:0;border-radius:12px;padding:8px 6px;font-size:13px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button:disabled{opacity:.45}
+#opts button{flex:1;min-width:0}
+#special.on{background:var(--coral);color:#fff}
+#meter{height:40px;border-radius:12px;background:var(--cream)}
+#row{display:flex;gap:8px}
+.aim{width:58px;font-size:20px;touch-action:none}
+#swing{flex:1;background:var(--coral);color:#fff;font-size:22px;padding:12px;box-shadow:0 4px 0 #b9334a}
+#swing:active{transform:translateY(3px);box-shadow:0 1px 0 #b9334a}
+#panel{position:absolute;inset:0;background:rgba(23,50,77,.72);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.card{background:var(--cream);border-radius:18px;padding:18px;max-width:340px;width:100%;text-align:center;margin:auto}
+.card h1{font-size:30px;margin:0;color:var(--coral)}
+.card p{margin:8px 0;font-size:14px;line-height:1.55}
+.card ol{text-align:left;font-size:13px;line-height:1.6;padding-left:20px}
+.card table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0;font-variant-numeric:tabular-nums}
+.card td,.card th{border-bottom:1px solid #e4d9bd;padding:4px}
+.card button{background:var(--leaf);color:#fff;font-size:18px;padding:10px 24px}
+#pick{display:flex;gap:6px}
+#pick button{flex:1;min-width:0;background:#e3f3ff;color:var(--ink);font-size:14px;padding:6px 2px;border:3px solid transparent}
+#pick button[aria-pressed="true"]{border-color:var(--coral);background:#ffe4ea}
+#pick img{display:block;width:100%;height:auto}
+</style>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv" aria-label="สนามกอล์ฟ ลากซ้ายขวาเพื่อเล็ง"></canvas>
+    <div class="chip" id="info"></div>
+    <div class="chip" id="wind"><span id="arrow">↑</span><span id="wtxt"></span></div>
+    <canvas id="map" width="168" height="300"></canvas>
+    <div id="tag" hidden></div>
+    <div class="chip" id="lie"></div>
+    <div class="chip" id="say"></div>
+    <div id="msg" aria-live="polite"></div>
+    <div id="panel"></div>
+  </div>
+  <div id="dock">
+    <div id="opts">
+      <button id="club"></button>
+      <button id="spin"></button>
+      <button id="special"></button>
+      <button id="snd">🔊</button>
+    </div>
+    <canvas id="meter" height="80" width="700"></canvas>
+    <div id="row">
+      <button class="aim" id="left" aria-label="เล็งซ้าย">◀</button>
+      <button id="swing">สวิง!</button>
+      <button class="aim" id="right" aria-label="เล็งขวา">▶</button>
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+if(!window.THREE){document.getElementById('panel').innerHTML='<div class="card"><p>โหลดกราฟิก 3D ไม่ได้ ตรวจอินเทอร์เน็ตแล้วเปิดใหม่อีกครั้ง</p></div>';return}
+const $=id=>document.getElementById(id);
+const cv=$('cv'),mm=$('map').getContext('2d'),mt=$('meter').getContext('2d');
+const G=9.8,X0=-130,Z0=-40,SC=2,TW=260*SC,TH=470*SC;
+
+const HOLES=[
+ {name:'ทุ่งดอกไม้',par:3,path:[[0,0],[4,80],[0,150]],w:24,sand:[[-17,142,8],[15,160,7]],water:[],seed:3},
+ {name:'โค้งทะเลสาบ',par:4,path:[[0,0],[-5,150],[35,240],[45,310]],w:25,sand:[[-28,175,11],[62,305,9],[30,322,7]],water:[[42,165,28]],seed:7},
+ {name:'เกาะลมหวน',par:5,path:[[0,0],[30,140],[-30,260],[-15,330],[0,395]],w:23,sand:[[55,150,12],[-52,252,11],[16,398,8]],water:[[-30,130,26],[38,285,30],[0,358,17]],seed:11},
+ {name:'หุบเขาซากุระ',par:4,path:[[0,0],[20,120],[-25,230],[-10,300]],w:21,sand:[[42,128,13],[-45,200,10],[6,312,9],[-28,295,8]],water:[[25,235,22]],seed:19},
+ {name:'ทุ่งหิมะ',par:3,path:[[0,0],[0,90],[-12,170]],w:20,sand:[[8,166,9],[-32,178,8],[-10,190,7]],water:[[0,92,30]],seed:23},
+ {name:'คืนดาวตก',par:5,path:[[0,0],[-35,130],[25,250],[-20,340],[10,390]],w:22,sand:[[-62,140,13],[52,245,12],[-45,335,9],[28,392,8]],water:[[18,135,25],[-32,245,27],[25,335,20]],seed:31}
+];
+// sky top, sky low, far hill, near hill, grass tint, leaf, leaf light, blossom chance
+const THEMES=[
+ {sky:['#3f9ff0','#e4f8ff'],hill:['#8fcdb4','#5cae7c'],tint:[1,1,1],leaf:['#1f7a48','#58c06a'],pink:.15},
+ {sky:['#2f8fe8','#d5fbff'],hill:['#86c7d6','#4fa594'],tint:[.95,1.03,1.05],leaf:['#14766a','#4cc6a0'],pink:.1,rainbow:1},
+ {sky:['#6f5bb8','#ffc08a'],hill:['#b9799c','#7d5c86'],tint:[1.12,.95,.82],leaf:['#8a5a2a','#f0a548'],pink:.12,sun:'#ffe2a0'},
+ {sky:['#8cc8ff','#ffe6f0'],hill:['#d9a9c8','#a8bd8e'],tint:[1.04,1.02,.98],leaf:['#e0608f','#ffc0d6'],pink:.7,petals:'#ffb3cd'},
+ {sky:['#7fa8d8','#eef6ff'],hill:['#c9d9ee','#a6bfda'],tint:[1,1,1],leaf:['#3c6f74','#e8f6ff'],pink:0,petals:'#ffffff',snow:1},
+ {sky:['#0c1440','#53478f'],hill:['#37366f','#26305a'],tint:[.55,.68,.92],leaf:['#14405a','#3a8f9a'],pink:.12,night:1}
+];
+const CHARS=[
+ {n:'มะลิ',hair:'#9a4f2e',hl:'#d98555',eye:'#2f7d55',top:'#ff5d73',sub:'#ffffff',bot:'#2b4670',hat:'#ffc83d',style:0},
+ {n:'ต้นกล้า',hair:'#2d3350',hl:'#5d6a9c',eye:'#2b63c4',top:'#3aa7ff',sub:'#ffc83d',bot:'#f3efe2',hat:'#ffffff',style:1},
+ {n:'ลูน่า',hair:'#b9a4f0',hl:'#ece2ff',eye:'#b3487f',top:'#6d55c9',sub:'#ffd9ec',bot:'#ff8fc0',hat:'#ff8fc0',style:2}
+];
+let who=0;
+const CLUBS=[{n:'ไดรเวอร์',d:230,a:30},{n:'หัวไม้ 3',d:190,a:33},{n:'เหล็ก 5',d:150,a:37},{n:'เหล็ก 8',d:105,a:43},{n:'เวดจ์',d:60,a:50},{n:'ชิป',d:25,a:42},{n:'พัตเตอร์',d:30,a:0}];
+const SURF={0:{n:'นอกสนาม',p:1,f:12},1:{n:'รัฟ',p:.85,f:11},2:{n:'แฟร์เวย์',p:1,f:4.5},3:{n:'กรีน',p:1,f:1.7},4:{n:'บังเกอร์',p:.65,f:30},5:{n:'น้ำ',p:1,f:30},6:{n:'แท่นที',p:1,f:4.5}};
+
+let H,hole=0,strokes=0,card=[],ball,prev,aim=0,club=0,spin=0,stars=0,useStar=false,wind,state='menu',meter,trees,decor,mills,surf,tex,texW,trail=[],msgT=0,muted=false,cam={x:0,z:-8,h:5,a:0},last=0;
+const holeDot=()=>{const p=H.path[H.path.length-1];return{x:p[0],z:p[1]}};
+
+function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+function segDist(x,z,p){let m=1e9;for(let i=1;i<p.length;i++){const[ax,az]=p[i-1],[bx,bz]=p[i],dx=bx-ax,dz=bz-az;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));m=Math.min(m,Math.hypot(x-ax-t*dx,z-az-t*dz))}return m}
+function surfAt(x,z){const i=Math.floor((x-X0)*SC),j=Math.floor((z-Z0)*SC);return(i<0||j<0||i>=TW||j>=TH)?0:surf[j*TW+i]}
+const rgb=(r,gg,b)=>(255<<24|b<<16|gg<<8|r)>>>0;
+
+function build(){
+  H=HOLES[hole];const r=rng(H.seed*999),c=holeDot();
+  surf=new Uint8Array(TW*TH);tex=new Uint32Array(TW*TH);
+  for(let j=0;j<TH;j++){const z=Z0+j/SC;for(let i=0;i<TW;i++){const x=X0+i/SC;
+    const d=segDist(x,z,H.path),gd=Math.hypot(x-c.x,z-c.z);
+    let s=d<H.w+38?1:0;
+    if(d<H.w+Math.sin(z*.09)*3&&z>14)s=2;
+    for(const[wx,wz,wr]of H.water)if(Math.hypot(x-wx,(z-wz)*1.15)<wr+Math.sin(x*.3+z*.2)*1.5)s=5;
+    if(gd<17)s=3;
+    for(const[bx,bz,br]of H.sand)if(Math.hypot(x-bx,(z-bz)*1.3)<br)s=4;
+    if(Math.abs(x)<5&&Math.abs(z)<5)s=6;
+    surf[j*TW+i]=s;
+    const n=((i*31+j*17+((i*j)%13)*7)%9)-4,st=Math.floor(z/8)%2;
+    let col;
+    if(s===0)col=[42+n,104+n,66+n];
+    else if(s===1)col=[66+n*2,143+n*2,70+n];
+    else if(s===2)col=st?[112+n,196+n,82+n]:[97+n,180+n,73+n];
+    else if(s===3)col=(Math.floor(x/3)+Math.floor(z/3))%2?[150+n,224+n,112+n]:[138+n,214+n,104+n];
+    else if(s===4)col=[238+n,214+n,148+n*2];
+    else if(s===5){const w=Math.sin(x*.7+z*.45)>.86?35:0;col=[50+w,146+w,218+w]}
+    else col=st?[170,230,130]:[150,215,115];
+    const T=THEMES[hole].tint;
+    if(THEMES[hole].snow&&(s<2))col=[222+n*2,234+n*2,246+n];
+    else if(THEMES[hole].snow&&(s===2||s===6))col=st?[190+n,226+n,214+n]:[176+n,214+n,204+n];
+    else if(s!==4)col=col.map((v,k)=>Math.max(0,Math.min(255,v*T[k]))|0);
+    if(gd<.8)col=[25,40,30];
+    tex[j*TW+i]=rgb(col[0],col[1],col[2]);
+  }}
+  trees=[];let tries=0;
+  while(trees.length<90&&tries++<4000){const x=X0+r()*260,z=-20+r()*(c.z+60),d=segDist(x,z,H.path);
+    if(d>H.w+9&&d<H.w+48&&surfAt(x,z)!==5&&Math.hypot(x-c.x,z-c.z)>24)trees.push({x,z,h:7+r()*7,pink:r()<THEMES[hole].pink})}
+  decor=[];tries=0;
+  while(decor.length<150&&tries++<5000){const x=X0+r()*260,z=r()*(c.z+40),d=segDist(x,z,H.path),sf=surfAt(x,z);
+    if(sf===1&&d>H.w+3&&d<H.w+22)decor.push({x,z,col:['#ff6f91','#ffd23f','#ffffff','#b98cff'][tries%4]})}
+  mills=[];for(const[f,side]of[[.45,1],[.85,-1]]){const i=Math.min(H.path.length-2,Math.floor(f*(H.path.length-1))),k=f*(H.path.length-1)-i,[a,b]=H.path[i],[e,q]=H.path[i+1];mills.push({x:a+(e-a)*k+side*(H.w+16),z:b+(q-b)*k})}
+  trees=trees.filter(t=>mills.every(m=>Math.hypot(t.x-m.x,t.z-m.z)>13));
+  texW=document.createElement('canvas');texW.width=TW;texW.height=TH;
+  const tg=texW.getContext('2d'),im=tg.createImageData(TW,TH);new Uint32Array(im.data.buffer).set(tex);tg.putImageData(im,0,0);
+  buildScene();
+}
+
+function newHole(){
+  build();strokes=0;ball={x:0,z:0,y:0,vx:0,vy:0,vz:0};trail=[];
+  wind={a:Math.random()*Math.PI*2,s:Math.round(Math.random()*(3+hole*2))};
+  ready();say('หลุม '+(hole+1)+' · '+H.name,1.8);
+}
+const distHole=()=>{const c=holeDot();return Math.hypot(c.x-ball.x,c.z-ball.z)};
+function ready(){
+  state='aim';const c=holeDot(),d=distHole(),s=surfAt(ball.x,ball.z);
+  prev={x:ball.x,z:ball.z};trail=[];
+  if(s===3)club=6;else{club=0;for(let i=5;i>=0;i--)if(CLUBS[i].d*SURF[s].p>=d){club=i;break}}
+  // aim along the fairway when the pin is out of range
+  let t=c;
+  if(d>CLUBS[club].d*1.05&&s!==3){const reach=CLUBS[club].d*.95;
+    const pts=[];for(let i=1;i<H.path.length;i++)for(let k=0;k<=20;k++){const[a,b]=H.path[i-1],[e,f]=H.path[i];pts.push({x:a+(e-a)*k/20,z:b+(f-b)*k/20})}
+    let near=0,best=1e9;pts.forEach((p,i)=>{const q=Math.hypot(p.x-ball.x,p.z-ball.z);if(q<best){best=q;near=i}});
+    for(let i=near;i<pts.length;i++)if(Math.hypot(pts[i].x-ball.x,pts[i].z-ball.z)<=reach)t=pts[i];}
+  aim=Math.atan2(t.x-ball.x,t.z-ball.z);
+  meter={phase:0,pos:.14,power:0,dir:1};tufts();follow(true);advise();hud();
+}
+const puttMax=()=>Math.min(40,Math.max(5,distHole()*1.5));
+function maxDist(){const s=SURF[surfAt(ball.x,ball.z)];return club===6?puttMax():CLUBS[club].d*s.p*(useStar?1.2:1)}
+
+function hud(){
+  if(!H)return;
+  const d=distHole();
+  $('info').innerHTML=`หลุม ${hole+1}/${HOLES.length} · พาร์ ${H.par}<br>ตีที่ ${strokes+1} · เหลือ ${d<10?d.toFixed(1):Math.round(d)} ม.`;
+  $('wtxt').textContent='ลม '+wind.s+' ม./วิ';
+  $('arrow').style.transform=`rotate(${wind.a-cam.a}rad)`;
+  $('lie').textContent=SURF[surfAt(ball.x,ball.z)].n+' · สูงสุด '+Math.round(maxDist())+' ม.';
+  $('club').textContent='🏌️ '+CLUBS[club].n;
+  $('spin').textContent=['สปิน: ปกติ','สปิน: ถอยหลัง','สปิน: พุ่ง'][spin];
+  $('special').textContent=useStar?'☄️ ดาวตก!':'★'.repeat(stars)+'☆'.repeat(3-stars);
+  $('special').disabled=stars<3||club===6;$('special').className=useStar?'on':'';
+  $('club').disabled=$('spin').disabled=state!=='aim'||club===6;
+}
+
+let ac;
+function beep(f,t=.1,type='triangle',v=.12,slide=0){if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(slide,ac.currentTime+t);gn.gain.setValueAtTime(v,ac.currentTime);gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);o.connect(gn).connect(ac.destination);o.start();o.stop(ac.currentTime+t)}catch(e){}}
+function say(t,d=1.3){$('msg').textContent=t;msgT=d}
+
+function press(){
+  if(state!=='aim'&&state!=='meter')return;
+  if(state==='aim'){state='meter';meter={phase:1,pos:.14,power:0,dir:1};beep(500);$('swing').textContent='กำหนดแรง';hud();return}
+  if(meter.phase===1){meter.power=Math.max(.05,(meter.pos-.14)/.86);meter.phase=2;meter.dir=-1;beep(700);$('swing').textContent='อิมแพกต์!'}
+  else if(meter.phase===2)hit((meter.pos-.14)/.11);
+}
+function hit(err){
+  state='swing';shotT=0;pending=err;$('swing').textContent='...';beep(320,.3,'sine',.06,900);hud();
+}
+function launch(err){
+  err=Math.max(-1,Math.min(1,err));
+  const perfect=Math.abs(err)<.22,putt=club===6;
+  if(perfect)err=0;
+  const d=maxDist()*meter.power*(1-Math.abs(err)*.12),a=aim+err*(putt?.07:.15);
+  const ang=CLUBS[club].a*Math.PI/180;
+  if(putt){const v=Math.sqrt(2*SURF[3].f*d);ball.vx=Math.sin(a)*v;ball.vz=Math.cos(a)*v;ball.vy=0;state='roll'}
+  else{const v=Math.sqrt(d*G/Math.sin(2*ang));ball.vx=Math.sin(a)*v*Math.cos(ang);ball.vz=Math.cos(a)*v*Math.cos(ang);ball.vy=v*Math.sin(ang);ball.y=.05;state='fly'}
+  ball.spin=spin;ball.star=useStar;ball.bounces=0;
+  if(useStar){stars=0;useStar=false}else if(perfect&&!putt&&stars<3)stars++;
+  strokes++;
+  beep(perfect?1200:260,perfect?.3:.12,'square',.1,perfect?2400:120);
+  say(perfect?'เป๊ะมาก!':Math.abs(err)>.8?'พลาด!':err>0?'เบี้ยวขวา':'เบี้ยวซ้าย',1);
+  hud();
+}
+
+function step(dt){
+  const b=ball,c=holeDot();
+  if(state==='fly'){
+    if(!b.star){b.vx+=Math.sin(wind.a)*wind.s*.22*dt;b.vz+=Math.cos(wind.a)*wind.s*.22*dt}
+    b.vy-=G*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
+    for(const t of trees)if(Math.hypot(b.x-t.x,b.z-t.z)<2.4&&b.y<t.h){b.vx*=-.2;b.vz*=-.2;b.x=t.x+Math.sign(b.x-t.x||1)*2.5;say('ชนต้นไม้!');beep(140,.2);break}
+    if(b.y<=0){
+      b.y=0;const s=surfAt(b.x,b.z);
+      if(s===5||s===0)return penalty(s);
+      beep(200,.07,'sine');
+      if(s===4){b.vx=b.vz=b.vy=0;state='roll';return}
+      let k=s===1?.3:.45;
+      if(b.bounces===0){if(b.spin===1)k*=-.25;else if(b.spin===2)k*=1.5}
+      b.vx*=k;b.vz*=k;b.vy=-b.vy*.3;b.bounces++;
+      if(b.vy<2.5){b.vy=0;state='roll'}
+    }
+  }else{
+    const s=surfAt(b.x,b.z);
+    if(s===5||s===0)return penalty(s);
+    let v=Math.hypot(b.vx,b.vz);
+    const dc=Math.hypot(b.x-c.x,b.z-c.z);
+    if(dc<.75&&v<6)return holed();
+    const nv=Math.max(0,v-SURF[s].f*dt);
+    if(v>0){b.vx*=nv/v;b.vz*=nv/v}
+    b.x+=b.vx*dt;b.z+=b.vz*dt;
+    if(nv<.05){
+      if(strokes>=H.par+5)return holed(true);
+      state='wait';setTimeout(()=>{if(state==='wait'){$('swing').textContent='สวิง!';ready()}},700);
+    }
+  }
+}
+function penalty(s){
+  strokes++;state='wait';say(s===5?'ตกน้ำ! +1':'ออกนอกสนาม! +1',1.6);beep(300,.4,'sawtooth',.08,80);
+  setTimeout(()=>{ball={x:prev.x,z:prev.z,y:0,vx:0,vy:0,vz:0};if(strokes>=H.par+5)return holed(true);$('swing').textContent='สวิง!';ready()},1500);
+}
+function holed(gaveUp){
+  state='done';const c=holeDot(),d=strokes-H.par;
+  if(!gaveUp){ball.x=c.x;ball.z=c.z;[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25),i*110));
+    confetti()}
+  const name=gaveUp?'ครบจำนวนตีสูงสุด':strokes===1?'โฮลอินวัน!!':d<=-3?'อัลบาทรอส!':d===-2?'อีเกิล!':d===-1?'เบอร์ดี้!':d===0?'พาร์':d===1?'โบกี้':'+'+d;
+  card.push(strokes);say(name,2);
+  setTimeout(()=>showCard(name),1900);
+}
+const rel=n=>n>0?'+'+n:n===0?'E':''+n;
+function showCard(name){
+  const end=hole===HOLES.length-1,tot=card.reduce((a,b)=>a+b,0),par=HOLES.slice(0,card.length).reduce((a,h)=>a+h.par,0);
+  let best=null;try{best=localStorage.getItem('skyswing-best6')}catch(e){}
+  if(end&&(best===null||tot-par<+best)){best=tot-par;try{localStorage.setItem('skyswing-best6',best)}catch(e){}}
+  panel(`<h1>${end?'จบเกม!':name}</h1><table><tr><th>หลุม</th><th>พาร์</th><th>ตี</th></tr>${card.map((s,i)=>`<tr><td>${i+1}</td><td>${HOLES[i].par}</td><td>${s}</td></tr>`).join('')}</table><p>รวม ${tot} ไม้ (${rel(tot-par)})${end&&best!==null?'<br>สถิติดีที่สุดของคุณ '+rel(+best):''}</p><button id="go">${end?'เล่นอีกรอบ':'หลุมต่อไป'}</button>`,()=>{if(end){hole=0;card=[];stars=0}else hole++;$('swing').textContent='สวิง!';newHole()});
+}
+function panel(html,fn){$('panel').innerHTML='<div class="card">'+html+'</div>';$('panel').hidden=false;$('go').onclick=()=>{$('panel').hidden=true;beep(800);fn()}}
+
+// ---------- 3D renderer (three.js) ----------
+const V=(x,y,z)=>new THREE.Vector3(-x,y,z); // mirror x so game-right is screen-right
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const camera=new THREE.PerspectiveCamera(52,1,.1,3000);
+const ramp=new THREE.DataTexture(new Uint8Array([150,150,150,210,210,210,255,255,255]),3,1,THREE.RGBFormat);
+ramp.minFilter=ramp.magFilter=THREE.NearestFilter;ramp.needsUpdate=true;
+const mats={};
+const toon=c=>mats[c]||(mats[c]=new THREE.MeshToonMaterial({color:c,gradientMap:ramp}));
+const flat=c=>new THREE.MeshBasicMaterial({color:c});
+const ink=new THREE.MeshBasicMaterial({color:'#3a2440',side:THREE.BackSide});
+const geo={s:new THREE.SphereGeometry(1,24,18),c:new THREE.CylinderGeometry(1,1,1,16),k:new THREE.ConeGeometry(1,1,12),b:new THREE.BoxGeometry(1,1,1),i:new THREE.IcosahedronGeometry(1,1)};
+function mesh(par,g_,col,p,s,line){
+  const m=new THREE.Mesh(g_,typeof col==='string'?toon(col):col);m.position.set(...p);m.scale.set(...s);m.castShadow=true;par.add(m);
+  if(line){const o=new THREE.Mesh(g_,ink);o.scale.setScalar(1+line);m.add(o)}
+  return m;
+}
+const ball3=(par,col,p,s,line)=>mesh(par,geo.s,col,p,typeof s==='number'?[s,s,s]:s,line);
+// a rounded limb from point a to point b
+function rod(par,a,b,r,col,line){
+  const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),m=mesh(par,geo.c,col,A.clone().add(B).multiplyScalar(.5).toArray(),[r,d.length(),r],line);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());ball3(par,col,b,r);return m;
+}
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t}
+
+function faceTex(eye){return canvasTex(512,512,x=>{
+  const e=cx=>{const o=(rx,ry,dx,dy,f)=>{x.fillStyle=f;x.beginPath();x.ellipse(cx+dx,270+dy,rx,ry,0,0,7);x.fill()};
+    o(50,66,0,0,'#fff');o(42,60,0,6,eye);o(22,34,0,10,'#1c1428');o(17,17,-15,-18,'#fff');o(8,8,16,30,'#fff');
+    x.strokeStyle='#3a2440';x.lineWidth=17;x.lineCap='round';x.beginPath();x.moveTo(cx-55,225);x.quadraticCurveTo(cx,175,cx+55,222);x.stroke();
+    x.lineWidth=7;x.beginPath();x.moveTo(cx-35,162);x.quadraticCurveTo(cx,145,cx+35,162);x.stroke()};
+  e(165);e(347);
+  x.fillStyle='rgba(255,110,130,.45)';[100,412].forEach(c=>{x.beginPath();x.ellipse(c,360,40,22,0,0,7);x.fill()});
+  x.fillStyle='#d94a63';x.beginPath();x.moveTo(220,388);x.quadraticCurveTo(256,445,292,388);x.fill();
+})}
+
+function makeGolfer(c){
+  const root=new THREE.Group(),body=new THREE.Group(),skin='#ffd9bd',girl=c.style!==1;root.add(body);
+  [-.17,.17].forEach(x=>{rod(body,[x,.72,0],[x*1.3,.12,.02],.075,girl?skin:c.bot,.14);
+    rod(body,[x*1.24,.36,.014],[x*1.3,.12,.02],.082,'#ffffff');mesh(body,geo.c,c.top,[x*1.25,.32,.015],[.087,.035,.087]);
+    ball3(body,'#ffffff',[x*1.33,.09,.08],[.12,.09,.19],.1);ball3(body,c.top,[x*1.33,.05,.09],[.124,.035,.194])});
+  if(girl){mesh(body,new THREE.CylinderGeometry(.19,.4,.34,18),c.bot,[0,.74,0],[1,1,.85],.05)}
+  else mesh(body,new THREE.CylinderGeometry(.21,.25,.3,16),c.bot,[0,.74,0],[1,1,.8],.07);
+  mesh(body,new THREE.CylinderGeometry(.16,.21,.44,18),c.top,[0,1.07,0],[1,1,.8],.09);
+  mesh(body,geo.c,c.hat,[0,.9,0],[.215,.06,.175]);
+  mesh(body,geo.k,c.sub,[0,1.2,.135],[.1,.2,.05]).rotation.z=Math.PI;
+  mesh(body,geo.c,skin,[0,1.32,0],[.07,.1,.07]);
+  const head=new THREE.Group();head.position.set(0,1.66,.02);body.add(head);
+  ball3(head,skin,[0,0,0],[.36,.35,.34],.04);
+  const face=new THREE.Mesh(new THREE.SphereGeometry(1,32,24,Math.PI/2-.95,1.9,.75,1.6),new THREE.MeshBasicMaterial({map:faceTex(c.eye),transparent:true}));
+  face.scale.set(.364,.354,.344);head.add(face);
+  const hair=c.hair;
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(1,24,16,0,Math.PI*2,0,1.25),toon(hair));cap.scale.set(.395,.385,.385);cap.rotation.x=-.28;head.add(cap);
+  ball3(head,hair,[0,0,-.09],[.385,.37,.33],.04);
+  [[-.2,.2,.27,.13],[-.03,.23,.31,.14],[.16,.21,.28,.13]].forEach(([x,y,z,r])=>ball3(head,hair,[x,y,z],[r,r*.75,r*.6]).rotation.z=x*1.5);
+  [-1,1].forEach(s=>rod(head,[s*.34,.08,.04],[s*.34,c.style===1?-.03:-.14,0],.05,hair));
+  const tail=new THREE.Group();head.add(tail);
+  if(c.style===0){ball3(tail,c.top,[0,.1,-.42],.08);[[0,0,-.5,.17],[0,-.18,-.57,.15],[0,-.36,-.56,.11],[0,-.5,-.5,.07]].forEach(([x,y,z,r])=>ball3(tail,hair,[x,y,z],r,.07))}
+  if(c.style===2)[-1,1].forEach(s=>{ball3(tail,c.sub,[s*.37,.03,-.12],.075);[[.45,-.12,.14],[.49,-.32,.13],[.47,-.51,.1],[.43,-.66,.065]].forEach(([x,y,r])=>ball3(tail,hair,[s*x,y,-.15],r,.07))});
+  const hat=new THREE.Mesh(new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,1.15),toon(c.hat));hat.scale.set(.42,.42,.41);hat.position.y=.035;hat.rotation.x=-.15;head.add(hat);
+  mesh(head,geo.c,c.top,[0,.2,.02],[.39,.055,.38]).rotation.x=-.15;
+  mesh(head,new THREE.CylinderGeometry(1,1,1,20,1,false,-Math.PI/2,Math.PI),c.hat,[0,.21,.27],[.3,.028,.27]).rotation.x=.04;
+  ball3(head,'#ffffff',[0,.32,.33],[.06,.06,.03]);
+  // arms + club pivot at the shoulders
+  const swing=new THREE.Group();swing.position.set(0,1.2,.05);body.add(swing);
+  const hands=[0,-.4,.3];
+  [-.22,.22].forEach(x=>{ball3(swing,c.top,[x*.9,0,0],.095,.1);rod(swing,[x,0,0],[x*.65,-.2,.17],.062,c.top,.16);rod(swing,[x*.65,-.2,.17],hands,.048,skin,.18)});
+  ball3(swing,'#ffffff',hands,.072,.12);
+  rod(swing,hands,[0,-1.14,.7],.018,'#e6edf5');rod(swing,hands,[0,-.55,.375],.028,'#2b4670');
+  ball3(swing,c.hat,[.04,-1.15,.71],[.13,.055,.07],.12);
+  return{root,body,head,swing,tail};
+}
+
+// original caddie mascot: a little cloud rabbit
+function makeMascot(){
+  const m=new THREE.Group(),body=new THREE.Group();m.add(body);
+  [-.2,.2].forEach(x=>ball3(body,'#f2a93b',[x,.1,.08],[.16,.11,.23],.1));
+  ball3(body,'#fdfbff',[0,.47,0],[.37,.36,.32],.05);
+  mesh(body,new THREE.CylinderGeometry(.27,.39,.3,18),'#3fae7a',[0,.45,0],[1,1,.9],.05);
+  ball3(body,'#fdfbff',[0,.98,0],[.47,.41,.4],.04);
+  [[-.4,.87,0,.19],[.4,.87,0,.19],[-.24,1.3,.02,.2],[0,1.37,.02,.24],[.24,1.3,.02,.2]].forEach(([x,y,z,r])=>ball3(body,'#fdfbff',[x,y,z],r,.05));
+  const ears=[-1,1].map(s=>{const e=new THREE.Group();e.position.set(s*.2,1.45,0);body.add(e);ball3(e,'#fdfbff',[0,.28,0],[.11,.34,.08],.08);ball3(e,'#ffb0c6',[0,.28,.065],[.055,.25,.03]);e.rotation.z=-s*.28;return e});
+  [-1,1].forEach(s=>{ball3(body,'#2a1b3d',[s*.17,1.02,.375],[.07,.095,.04]);ball3(body,flat('#ffffff'),[s*.17-.022,1.055,.412],.026);ball3(body,'#ff9db2',[s*.3,.89,.33],[.08,.045,.03]);
+    rod(body,[s*.33,.62,0],[s*.52,s>0?.85:.42,.12],.07,'#fdfbff',.16)});
+  ball3(body,'#d94a63',[0,.87,.4],[.07,.05,.03]);
+  mesh(body,geo.c,'#e8825a',[0,.66,-.38],[.17,.62,.17],.08).rotation.z=.35;
+  [-.06,.06,.16].forEach((x,i)=>rod(body,[x-.08,.9,-.38],[x-.2,1.3+i*.05,-.4],.022,'#cfd8e3'));
+  return{root:m,body,ears};
+}
+
+const scene=new THREE.Scene();
+const hemi=new THREE.HemisphereLight('#ffffff','#7fae6a',.65);scene.add(hemi);
+const sun=new THREE.DirectionalLight('#fff3da',.75);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:120});sun.shadow.bias=-.0005;scene.add(sun,sun.target);
+let world=new THREE.Group(),golfer3,golferWho=-1,mascot=makeMascot(),blades=[],floaters=[],flake,flagCloth,grass;
+scene.add(world,mascot.root);
+const ballM=new THREE.Mesh(geo.s,new THREE.MeshToonMaterial({color:'#ffffff',gradientMap:ramp}));ballM.castShadow=true;scene.add(ballM);
+const dots=[...Array(16)].map(()=>{const m=new THREE.Mesh(geo.s,flat('#ffffff'));scene.add(m);return m});
+const trailM=[...Array(24)].map(()=>{const m=new THREE.Mesh(geo.s,flat('#ffffff'));scene.add(m);return m});
+const ring=new THREE.Mesh(new THREE.RingGeometry(.75,1,40),new THREE.MeshBasicMaterial({color:'#ffd23f',side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;scene.add(ring);
+const beam=new THREE.Mesh(geo.c,new THREE.MeshBasicMaterial({color:'#8fe4ff',transparent:true,opacity:.45,depthWrite:false}));scene.add(beam);
+
+// many copies of one shape, drawn in one call
+function many(g_,list,shadow=true){
+  if(!list.length)return;
+  const m=new THREE.InstancedMesh(g_,new THREE.MeshToonMaterial({gradientMap:ramp}),list.length),o=new THREE.Object3D(),c=new THREE.Color();
+  list.forEach((it,i)=>{o.position.copy(it.p);o.scale.set(...it.s);o.rotation.set(0,it.r||0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.set(it.c))});
+  m.castShadow=shadow;m.frustumCulled=false;world.add(m);return m;
+}
+function buildScene(){
+  world.traverse(o=>{if(o.isInstancedMesh){o.material.dispose()}});
+  scene.remove(world);world=new THREE.Group();scene.add(world);blades=[];floaters=[];
+  const T=THEMES[hole],r=rng(H.seed*77+5),c=holeDot();
+  scene.fog=new THREE.Fog(T.sky[1],170,T.night?650:900);
+  hemi.intensity=T.night?.55:.45;sun.intensity=T.night?.5:.52;sun.color.set(T.night?'#a9bbff':T.sun?'#ffd2a0':'#fff3da');
+  hemi.color.set(T.night?'#8b96e0':'#ffffff');
+  // sky dome
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(1500,32,16),new THREE.MeshBasicMaterial({side:THREE.BackSide,fog:false,map:canvasTex(8,256,x=>{const gr=x.createLinearGradient(0,0,0,128);gr.addColorStop(0,T.sky[0]);gr.addColorStop(1,T.sky[1]);x.fillStyle=gr;x.fillRect(0,0,8,256)})}));
+  world.add(dome);
+  const map=new THREE.CanvasTexture(texW);map.anisotropy=renderer.capabilities.getMaxAnisotropy();map.repeat.x=-1;map.offset.x=1;
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,470),new THREE.MeshToonMaterial({map,gradientMap:ramp}));
+  ground.rotation.x=-Math.PI/2;ground.position.set(0,0,Z0+235);ground.receiveShadow=true;world.add(ground);
+  const tint=(a)=>new THREE.Color(a[0]/255*T.tint[0],a[1]/255*T.tint[1],a[2]/255*T.tint[2]);
+  const outer=new THREE.Mesh(new THREE.PlaneGeometry(2600,2600),new THREE.MeshToonMaterial({color:T.snow?'#dce8f6':tint([42,104,66]),gradientMap:ramp}));
+  outer.rotation.x=-Math.PI/2;outer.position.set(0,-.08,200);world.add(outer);
+  // hills
+  for(let i=0;i<26;i++){const a=i/26*Math.PI*2,R=380+r()*180,far=i%2;
+    const h=ball3(world,T.hill[far?0:1],[Math.sin(a)*R,-8,c.z/2+Math.cos(a)*R],[90+r()*70,30+r()*55,90+r()*40]);h.castShadow=false}
+  // sun or moon
+  const orb=new THREE.Mesh(geo.s,new THREE.MeshBasicMaterial({color:T.night?'#fff3c4':T.sun||'#fff6b0',fog:false}));orb.position.set(-150,190,800);orb.scale.setScalar(30);world.add(orb);
+  if(T.night){const p=[];for(let i=0;i<500;i++){const a=r()*6.28,e=.08+r()*1.3,R=1300;p.push(Math.sin(a)*Math.cos(e)*R,Math.sin(e)*R,Math.cos(a)*Math.cos(e)*R)}
+    const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(p,3));world.add(new THREE.Points(sg,new THREE.PointsMaterial({color:'#ffffff',size:2,sizeAttenuation:false,fog:false})))}
+  if(T.rainbow)['#ff7a7a','#ffb35c','#ffe96b','#8fe08a','#7cc4ff','#b69bff'].forEach((col,i)=>{const t=new THREE.Mesh(new THREE.TorusGeometry(250-i*7,3.5,6,80,Math.PI),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.5,fog:false}));t.position.set(60,-10,650);world.add(t)});
+  const cloudMat=new THREE.MeshBasicMaterial({color:T.night?'#4b5290':'#ffffff',fog:false});
+  for(let i=0;i<14;i++){const g_=new THREE.Group();g_.position.set((r()-.5)*1200,90+r()*130,200+r()*600);
+    [[0,0,26],[24,-4,18],[-24,-5,17],[10,10,18]].forEach(([x,y,s])=>{ball3(g_,cloudMat,[x,y,0],[s,s*.62,s*.7]).castShadow=false});world.add(g_)}
+  // trees
+  const trunk=[],leaf=[],cone=[],snowcap=[];
+  trees.forEach((t,i)=>{const h=t.h,col=t.pink&&!T.snow?['#ff9ec1','#ffc0d6','#f079a8']:[T.leaf[0],T.leaf[1],T.leaf[0]];
+    trunk.push({p:V(t.x,h*.22,t.z),s:[h*.045,h*.44,h*.045],c:'#8a5a38'});
+    if(!t.pink&&(i%5<2||T.snow)){[[.42,.27],[.62,.22],[.81,.16]].forEach(([y,w],k)=>{cone.push({p:V(t.x,h*y,t.z),s:[h*w,h*.36,h*w],c:col[k===2?1:0]});if(T.snow)snowcap.push({p:V(t.x,h*(y+.11),t.z),s:[h*w*.52,h*.15,h*w*.52],c:'#ffffff'})})}
+    else[[0,.66,0,.27,1],[-.19,.52,.05,.19,0],[.2,.54,-.04,.2,2],[.02,.84,.03,.18,1]].forEach(([x,y,z,w,k])=>leaf.push({p:V(t.x+x*h,h*y,t.z+z*h),s:[h*w,h*w*.9,h*w],c:col[k],r:i}))});
+  many(geo.c,trunk);many(geo.i,leaf);many(geo.k,cone);many(geo.k,snowcap,false);
+  // flowers and rocks
+  const fl=[],mid=[];decor.forEach((d,i)=>{for(let k=0;k<4;k++){const x=d.x+Math.sin(i+k*2.1)*.8,z=d.z+Math.cos(i*3+k)*.8,col=T.snow?'#ffffff':d.col;fl.push({p:V(x,.2,z),s:[.17,.09,.17],c:col});mid.push({p:V(x,.27,z),s:[.06,.05,.06],c:'#ffb000'})}});
+  many(geo.i,fl,false);many(geo.i,mid,false);
+  // fences and signboard beside the tee
+  [-1,1].forEach(s=>{for(let z=2;z<50;z+=3){const x=s*(H.w*.55+8);if(surfAt(x,z)===5)continue;mesh(world,geo.b,'#f7ead0',[-x,.45,z],[.18,.9,.18]);mesh(world,geo.b,'#f7ead0',[-x,.62,z+1.5],[.08,.13,3])}});
+  [-2.6,2.6].forEach(x=>ball3(world,'#ffd23f',[x,.18,1],.18,.1));
+  const sx=6.2,sz=15;[-.9,.9].forEach(d=>mesh(world,geo.b,'#8a5a38',[-sx+d,.7,sz+.12],[.16,1.4,.16]));
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3),new THREE.MeshBasicMaterial({map:canvasTex(520,260,x=>{x.fillStyle='#8a5a38';x.fillRect(0,0,520,260);x.fillStyle='#fff6e0';x.fillRect(16,16,488,228);x.fillStyle='#17324d';x.textAlign='center';x.font='bold 58px Mali,sans-serif';x.fillText('หลุม '+(hole+1)+' · พาร์ '+H.par,260,110);x.font='bold 62px Mali,sans-serif';x.fillText(Math.round(Math.hypot(c.x,c.z))+' ม.',260,200)})}));
+  sign.position.set(-sx,1.75,sz);sign.rotation.y=Math.PI;world.add(sign);
+  // windmills
+  mills.forEach(m=>{const g_=new THREE.Group();g_.position.copy(V(m.x,0,m.z));world.add(g_);
+    mesh(g_,new THREE.CylinderGeometry(2,3.2,11,10),'#fff1d6',[0,5.5,0],[1,1,1]);mesh(g_,geo.k,'#e8566b',[0,13,0],[2.8,4,2.8]);mesh(g_,geo.b,'#7a5233',[0,1.5,-3],[1.6,3,.3]);
+    const b=new THREE.Group();b.position.set(0,10,-2.9);g_.add(b);for(let i=0;i<4;i++){const a=new THREE.Group();a.rotation.z=i*Math.PI/2;b.add(a);mesh(a,geo.b,'#8a5a38',[3.5,0,0],[7,.28,.2]);mesh(a,geo.b,'#ffffff',[4.4,.85,0],[4.8,1.5,.08])}ball3(b,'#ffc83d',[0,0,0],.6);blades.push(b)});
+  // balloons and floating castle
+  [['#ff5d73',-55,34,180],['#ffc83d',70,48,320],['#6d55c9',-90,60,420]].forEach(([col,x,y,z])=>{const g_=new THREE.Group();g_.position.set(x,y,z);ball3(g_,col,[0,0,0],[6,7,6]);ball3(g_,'#ffffff',[0,0,0],[2.4,7.06,6.06]);mesh(g_,geo.b,'#8a5a38',[0,-10.5,0],[2.4,1.8,2.4]);[-1,1].forEach(s=>rod(g_,[s*3,-5,0],[s,-9.6,0],.12,'#6b4a35'));world.add(g_);floaters.push({o:g_,y})});
+  const isle=new THREE.Group();isle.position.set(48,42,c.z+120);mesh(isle,geo.k,'#9a7458',[0,-9,0],[17,18,17]).rotation.x=Math.PI;mesh(isle,geo.c,T.snow?'#ffffff':'#6fcf6a',[0,.6,0],[17.5,1.6,17.5]);
+  [[-8,9],[0,15],[8,10]].forEach(([x,h])=>{mesh(isle,geo.c,'#fff4dc',[x,h/2,0],[3,h,3]);mesh(isle,geo.k,'#ff6f91',[x,h+3.5,0],[4,7,4]);mesh(isle,geo.b,flat(T.night?'#ffd95a':'#5c7fb8'),[x,h*.65,-3],[1,1.8,.3])});world.add(isle);floaters.push({o:isle,y:42});
+  // flag
+  mesh(world,geo.c,'#ffffff',[-c.x,1.5,c.z],[.05,3,.05]);mesh(world,geo.c,flat('#1d2b22'),[-c.x,.012,c.z],[.6,.012,.6]);
+  flagCloth=new THREE.Group();flagCloth.position.set(-c.x,2.7,c.z);mesh(flagCloth,geo.k,'#ff5d73',[-.5,0,0],[.36,1,.05]).rotation.z=Math.PI/2;world.add(flagCloth);
+  // petals / snow / fireflies
+  const n=T.petals||T.night?220:0,fp=new Float32Array(n*3);for(let i=0;i<fp.length;i+=3){fp[i]=(r()-.5)*40;fp[i+1]=r()*14;fp[i+2]=(r()-.5)*40}
+  const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(fp,3));
+  flake=new THREE.Points(fg,new THREE.PointsMaterial({color:T.petals||'#fff39a',size:T.snow?.12:.16}));flake.frustumCulled=false;world.add(flake);
+  grass=null;
+}
+// tufts of grass around the ball so the foreground is not flat
+function tufts(){
+  if(grass){world.remove(grass);grass.material.dispose()}
+  const T=THEMES[hole],r=rng(Math.floor(Math.abs(ball.x*13+ball.z*7))+11),list=[];
+  for(let i=0;i<2600;i++){const x=ball.x+(r()-.5)*44,z=ball.z+(r()-.5)*44,s=surfAt(x,z);
+    if((s!==1&&s!==2)||Math.hypot(x-ball.x,z-ball.z)<1.4)continue;
+    const k=(Math.floor((z-Z0)*SC)*TW+Math.floor((x-X0)*SC)),v=tex[k],col=new THREE.Color((v&255)/255,(v>>8&255)/255,(v>>16&255)/255).multiplyScalar(i%2?1.12:.94);
+    const tall=s===1?.22:.08;list.push({p:V(x,tall/2,z),s:[.05,tall,.05],c:col,r:r()*6})}
+  grass=many(geo.k,list,false);
+}
+
+function newGolfer(){
+  if(golfer3&&golferWho===who)return;
+  if(golfer3)scene.remove(golfer3.root);
+  golfer3=makeGolfer(CHARS[who]);golferWho=who;scene.add(golfer3.root);
+}
+function portraits(){
+  const s=new THREE.Scene(),cam2=new THREE.PerspectiveCamera(30,.75,.1,20);
+  s.add(new THREE.HemisphereLight('#ffffff','#b9a6c8',.75));const d=new THREE.DirectionalLight('#ffffff',.5);d.position.set(1,3,4);s.add(d);
+  renderer.setPixelRatio(1);renderer.setSize(240,320,false);renderer.setClearColor(0,0);
+  cam2.position.set(.5,1.35,4.3);cam2.lookAt(0,1.06,0);
+  const out=CHARS.map(c=>{const g_=makeGolfer(c);s.add(g_.root);renderer.render(s,cam2);const u=cv.toDataURL();s.remove(g_.root);return u});
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));return out;
+}
+
+const camPos=new THREE.Vector3(),camLook=new THREE.Vector3();
+let shotT=0,pending=null;
+function follow(snap,dt=0){
+  const putt=club===6,f=V(Math.sin(aim),0,Math.cos(aim)),left=new THREE.Vector3(f.z,0,-f.x),b=V(ball.x,ball.y,ball.z);
+  let p,l;
+  if(state==='swing'){ // close-up of the swing
+    p=b.clone().addScaledVector(left,-3.4).addScaledVector(f,1.7);p.y=1.5;l=b.clone().addScaledVector(left,.6);l.y=1.05;
+  }else if(state==='fly'||state==='roll'||state==='wait'){
+    p=b.clone().addScaledVector(f,putt?-5:-9);p.y=(putt?2.8:3.6)+ball.y*.8;l=b.clone().addScaledVector(f,5);l.y=ball.y*.85;
+  }else if(state==='done'){
+    p=b.clone().addScaledVector(f,-5.5).addScaledVector(left,-1.5);p.y=2.4;l=b.clone();l.y=.9;
+  }else{
+    p=b.clone().addScaledVector(f,putt?-4.6:-5.4).addScaledVector(left,.1);p.y=putt?2.9:2.35;l=b.clone().addScaledVector(f,putt?5:10);l.y=putt?-.3:.4;
+  }
+  const k=snap?1:Math.min(1,dt*(state==='swing'?14:6));
+  camPos.lerp(p,k);camLook.lerp(l,k);camera.position.copy(camPos);camera.lookAt(camLook);
+  cam.a=aim;
+}
+function resize(){
+  const r=$('stage').getBoundingClientRect();if(!r.width||!r.height)return;
+  renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;
+  camera.fov=camera.aspect>1?46:54;camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe($('stage'));
+
+function draw(t,dt){
+  newGolfer();
+  const b=V(ball.x,ball.y,ball.z),f=V(Math.sin(aim),0,Math.cos(aim)),yaw=Math.atan2(f.x,f.z),left=new THREE.Vector3(f.z,0,-f.x),putt=club===6;
+  const idle=state==='aim'||state==='meter'||state==='swing'||state==='menu';
+  // golfer stays where the shot was struck
+  const at=state==='done'?b:V(prev?prev.x:0,0,prev?prev.z:0),g3=golfer3;
+  g3.root.position.copy(at).addScaledVector(left,.74);g3.root.position.y=0;g3.root.rotation.y=yaw-Math.PI/2;
+  let a=Math.sin(t*2.4)*.05;const top=2.5*(putt?.35:1);
+  if(state==='meter')a=meter.phase===1?-top*Math.max(0,(meter.pos-.14)/.86):-top*meter.power;
+  else if(state==='swing'){const q=Math.max(0,(shotT-.3)/.22);a=-top*meter.power*(1-q*q)}
+  else if(state==='fly'||state==='roll'||state==='wait')a=top*.95;
+  else if(state==='done')a=2.7;
+  g3.swing.rotation.z+=(a-g3.swing.rotation.z)*(state==='swing'?1:Math.min(1,dt*12));
+  g3.body.rotation.y=g3.swing.rotation.z*.22;
+  g3.body.position.y=state==='done'?Math.abs(Math.sin(t*7))*.3:Math.sin(t*2.4)*.008;
+  g3.head.rotation.y=state==='fly'||state==='roll'||state==='wait'?.75:0;
+  g3.head.rotation.x=idle&&state!=='menu'?.14:0;g3.tail.rotation.x=Math.sin(t*2)*.05;
+  // mascot waits down the fairway on the right
+  const m=mascot.root;m.position.copy(at).addScaledVector(f,3).addScaledVector(left,-1.45);m.position.y=0;m.lookAt(at.x-f.x*5.4,0,at.z-f.z*5.4);
+  m.visible=state!=='done';mascot.body.position.y=Math.abs(Math.sin(t*3))*.07;mascot.ears.forEach((e,i)=>e.rotation.x=Math.sin(t*3+i)*.12);
+  // ball
+  const far=camera.position.distanceTo(b),br=.085*Math.max(1,far/9);ballM.position.set(b.x,ball.y+br,b.z);ballM.scale.setScalar(br);ballM.visible=state!=='done';
+  if(state==='fly'||state==='roll'){trail.push({x:ball.x,y:ball.y,z:ball.z});if(trail.length>24)trail.shift()}
+  trailM.forEach((o,i)=>{const q=trail[i];o.visible=!!q&&(state==='fly'||state==='roll');if(o.visible){o.position.copy(V(q.x,q.y+br,q.z));o.scale.setScalar(br*i/trail.length*(ball.star?1.6:.75));o.material.color.set(ball.star?(i%2?'#ffc83d':'#ff5d73'):'#ffffff')}});
+  // aim guide
+  const show=state==='aim'||state==='meter',d=show?(putt?Math.min(maxDist(),distHole()):maxDist()):0;
+  dots.forEach((o,i)=>{const s=(i+1)/17*d;o.visible=show&&s>1.5;if(!o.visible)return;o.position.copy(b).addScaledVector(f,s);o.position.y=.06;const k=.05+s*.0022;o.scale.set(k,k*.4,k)});
+  ring.visible=show;beam.visible=show&&!putt;
+  if(show){ring.position.copy(b).addScaledVector(f,d);ring.position.y=.07;ring.scale.setScalar(putt?.45:Math.max(1,d*.022)*(1+Math.sin(t*5)*.1));beam.position.set(ring.position.x,9,ring.position.z);beam.scale.set(.06+d*.0012,18,.06+d*.0012)}
+  blades.forEach(o=>o.rotation.z=t*.9);floaters.forEach((o,i)=>o.o.position.y=o.y+Math.sin(t*.7+i*2)*1.6);
+  if(flagCloth)flagCloth.rotation.y=Math.PI/2-wind.a+Math.sin(t*6)*.2;
+  if(flake){const p=flake.geometry.attributes.position,T=THEMES[hole];for(let i=0;i<p.count;i++){let y=p.getY(i)-dt*(T.night?.05*Math.sin(t+i):T.snow?1.4:.8);if(y<0)y+=14;p.setY(i,y);p.setX(i,p.getX(i)+Math.sin(t+i)*dt*.5)}p.needsUpdate=true;flake.position.set(b.x+f.x*10,0,b.z+f.z*10)}
+  sun.position.set(b.x+14,30,b.z-10);sun.target.position.copy(b);
+  renderer.render(scene,camera);
+  // distance tag over the flag
+  const c=holeDot(),v=V(c.x,4,c.z).project(camera),tag=$('tag');
+  tag.hidden=!show||v.z>1||Math.abs(v.x)>.95;
+  if(!tag.hidden){const w=$('stage').clientWidth,h=$('stage').clientHeight;tag.textContent=Math.round(distHole())+' ม. ▼';tag.style.left=(v.x+1)/2*w+'px';tag.style.top=Math.max(20,(1-v.y)/2*h)+'px'}
+}
+function confetti(){
+  for(let i=0;i<60;i++){const e=document.createElement('i');e.className='confetti';e.style.cssText=`left:${Math.random()*100}%;background:${['#ff5d73','#ffc83d','#6cc8ff','#fff'][i%4]};animation-delay:${Math.random()*.5}s`;$('stage').appendChild(e);setTimeout(()=>e.remove(),2600)}
+}
+function advise(){
+  const rel=wind.a-aim,side=Math.sin(rel),fw=Math.cos(rel);
+  const w=wind.s===0?'ไม่มีลมเลย':(Math.abs(side)>Math.abs(fw)?'ลมพัดจาก'+(side>0?'ซ้าย ':'ขวา '):(fw>0?'ลมส่งท้าย ':'ลมต้านหน้า '))+wind.s+' ม./วิ';
+  $('say').textContent=`นายคะ ${w} ใช้${CLUBS[club].n} นะคะ`;
+}
+function drawMap(){
+  const c=holeDot(),z1=c.z+30,z0=-20,span=z1-z0,s=300/span,half=84/s;
+  const cx=H.path.reduce((a,p)=>a+p[0],0)/H.path.length;
+  mm.fillStyle='#2a6842';mm.fillRect(0,0,168,300);
+  mm.save();mm.translate(84,300);mm.scale(s,-s);mm.translate(-cx,-z0);
+  mm.drawImage(texW,X0,Z0,260,470);mm.restore();
+  const m=(x,z)=>[84+(x-cx)*s,300-(z-z0)*s];
+  const dot=(x,z,r,f)=>{mm.fillStyle=f;mm.beginPath();mm.arc(...m(x,z),r,0,7);mm.fill()};
+  if(state==='aim'||state==='meter'){mm.strokeStyle='#ffc83d';mm.lineWidth=3;mm.beginPath();mm.moveTo(...m(ball.x,ball.z));const d=maxDist();mm.lineTo(...m(ball.x+Math.sin(aim)*d,ball.z+Math.cos(aim)*d));mm.stroke()}
+  dot(c.x,c.z,6,'#ff5d73');dot(ball.x,ball.z,5,'#fff');
+}
+function drawMeter(){
+  const w=700,h=80,X=p=>10+p*(w-20);
+  mt.clearRect(0,0,w,h);
+  mt.fillStyle='#d8e8f3';mt.fillRect(10,22,w-20,36);
+  mt.fillStyle='#ff9fbc';mt.fillRect(X(.03),22,X(.25)-X(.03),36);
+  mt.fillStyle='#ffc83d';mt.fillRect(X(.115),16,X(.165)-X(.115),48);
+  if(meter&&meter.phase){const end=meter.phase===1?meter.pos:.14+meter.power*.86;mt.fillStyle='#2f9e62';mt.fillRect(X(.14),30,Math.max(0,X(end)-X(.14)),20)}
+  mt.fillStyle='#17324d';mt.font='bold 17px sans-serif';mt.textAlign='center';
+  for(let i=1;i<=4;i++){const p=.14+.86*i/4;mt.fillRect(X(p)-1,22,2,8);mt.fillText(Math.round(maxDist()*i/4)+'ม.',Math.min(w-28,X(p)),76)}
+  const need=distHole()/maxDist();
+  if(need<=1){const x=X(.14+need*.86);mt.fillStyle='#ff5d73';mt.beginPath();mt.moveTo(x-11,2);mt.lineTo(x+11,2);mt.lineTo(x,24);mt.fill()}
+  if(meter){mt.fillStyle='#17324d';mt.fillRect(X(meter.pos)-4,10,8,60)}
+}
+
+let hold=0;
+function loop(now){
+  const dt=Math.min(.033,(now-last)/1000||0);last=now;
+  if(state==='meter'){
+    const sp=club===6?.65:.85;
+    meter.pos+=meter.dir*sp*dt;
+    if(meter.pos>=1){meter.pos=1;meter.dir=-1}
+    if(meter.phase===1&&meter.dir<0&&meter.pos<=.14){state='aim';meter.pos=.14;meter.phase=0;$('swing').textContent='สวิง!';hud()}
+    else if(meter.phase===2&&meter.pos<=.02)hit(-1);
+  }
+  if(hold&&state==='aim'){aim+=hold*dt*.55;hud()}
+  if(state==='fly'||state==='roll'){const n=club===6?1:2;for(let i=0;i<n*2&&(state==='fly'||state==='roll');i++)step(dt/2*(n===2?1.1:1))}
+  if(state==='swing'){shotT+=dt;if(shotT>=.52)launch(pending)}
+  if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textContent=''}
+  follow(false,dt);
+  if(H){draw(now/1000,dt);drawMap();drawMeter();if(state==='fly'||state==='roll')hud()}
+  requestAnimationFrame(loop);
+}
+
+$('swing').addEventListener('pointerdown',e=>{e.preventDefault();press()});
+$('swing').addEventListener('click',e=>{if(e.detail===0)press()});
+for(const[id,v]of[['left',-1],['right',1]]){const b=$(id);b.addEventListener('pointerdown',()=>{hold=v});['pointerup','pointerleave','pointercancel'].forEach(n=>b.addEventListener(n,()=>hold=0))}
+let dragX=null;
+cv.addEventListener('pointerdown',e=>{dragX=e.clientX;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(dragX!==null&&state==='aim'){aim-=(e.clientX-dragX)*.0022;dragX=e.clientX;hud()}});
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>dragX=null));
+addEventListener('keydown',e=>{if(!$('panel').hidden)return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)press()}if(e.code==='ArrowLeft')hold=-1;if(e.code==='ArrowRight')hold=1});
+addEventListener('keyup',e=>{if(e.code.startsWith('Arrow'))hold=0});
+$('club').onclick=()=>{if(state!=='aim')return;club=(club+1)%6;useStar=useStar&&club!==6;beep(600,.05);advise();hud()};
+$('spin').onclick=()=>{if(state!=='aim')return;spin=(spin+1)%3;beep(600,.05);hud()};
+$('special').onclick=()=>{if(state!=='aim'||stars<3)return;useStar=!useStar;beep(900,.2);hud()};
+$('snd').onclick=()=>{muted=!muted;$('snd').textContent=muted?'🔇':'🔊'};
+
+ball={x:0,z:0,y:0,vx:0,vy:0,vz:0};prev={x:0,z:0};wind={a:0,s:0};aim=0;meter={phase:0,pos:.14,power:0};
+const art=portraits();build();resize();tufts();follow(true);advise();hud();
+panel(`<h1>สวิงลมฟ้า</h1><p>กอล์ฟแฟนตาซี 6 หลุม · เลือกตัวละคร</p><div id="pick">${CHARS.map((c,i)=>`<button data-i="${i}" aria-pressed="${i===0}"><img alt="" src="${art[i]}">${c.n}</button>`).join('')}</div><p>ลากจอเพื่อเล็ง แล้วกด “สวิง!” 3 จังหวะ<br>เริ่ม → กำหนดแรง → หยุดที่แถบเหลือง<br>เป๊ะ 3 ครั้ง ได้ช็อต ☄️ ดาวตก</p><button id="go">เริ่มเล่น</button>`,newHole);
+$('pick').onclick=e=>{const b=e.target.closest('button');if(!b)return;who=+b.dataset.i;beep(700,.08);[...$('pick').children].forEach(x=>x.setAttribute('aria-pressed',x===b))};
+requestAnimationFrame(loop);
+})();
+</script>
+
+</body></html>
